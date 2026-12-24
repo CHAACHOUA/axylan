@@ -33,15 +33,14 @@ jobs:
 
       - name: Publier par SFTP
         env:
-          SFTP_HOST: ${{ secrets.IONOS_SFTP_HOST }}
-          SFTP_USER: ${{ secrets.IONOS_SFTP_USER }}
+          SFTP_HOST: ${{ vars.IONOS_SFTP_HOST }}
+          SFTP_USER: ${{ vars.IONOS_SFTP_USER }}
           SFTP_PASSWORD: ${{ secrets.IONOS_SFTP_PASSWORD }}
-          SFTP_KNOWN_HOSTS: ${{ secrets.IONOS_SFTP_KNOWN_HOSTS }}
           SFTP_DIRECTORY: ${{ vars.IONOS_SFTP_DIRECTORY }}
         shell: bash
         run: |
           set -euo pipefail
-          for name in SFTP_HOST SFTP_USER SFTP_PASSWORD SFTP_KNOWN_HOSTS SFTP_DIRECTORY; do
+          for name in SFTP_HOST SFTP_USER SFTP_PASSWORD SFTP_DIRECTORY; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Configuration IONOS manquante. Voir le README."
               exit 1
@@ -57,7 +56,18 @@ jobs:
           umask 077
           temp="$(mktemp -d)"
           trap 'rm -rf "$temp"' EXIT
-          printf '%s\n' "$SFTP_KNOWN_HOSTS" > "$temp/known_hosts"
+          # Verify the presented Ed25519 key against IONOS's published fingerprint.
+          ssh-keyscan -T 10 -t ed25519 "$SFTP_HOST" > "$temp/scanned" 2>/dev/null
+          while IFS= read -r key; do
+            fingerprint="$(printf '%s\n' "$key" | ssh-keygen -lf - | awk '{print $2}')"
+            if [[ "$fingerprint" == 'SHA256:1gx2w8Rtv3wCgi7Jh8myf/KVd72cRQbow03UP8P095Q' ]]; then
+              printf '%s\n' "$key" >> "$temp/known_hosts"
+            fi
+          done < "$temp/scanned"
+          if [[ ! -s "$temp/known_hosts" ]]; then
+            echo "::error::La clé du serveur ne correspond pas à l’empreinte officielle IONOS."
+            exit 1
+          fi
           cat > "$temp/askpass" <<'EOF'
           #!/bin/sh
           printf '%s\n' "$SFTP_PASSWORD"

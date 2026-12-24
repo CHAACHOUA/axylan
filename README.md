@@ -30,15 +30,10 @@ Le compte expéditeur doit autoriser les mots de passe d’application. Le champ
 
 Le workflow **Publier AXYLAN sur IONOS** démarre après un push sur `main` ou depuis **Actions → Run workflow**. Il installe PHPMailer, transfère le site par SFTP et contrôle la vitrine, l’aide et la route PHP en HTTPS sans envoyer d’e-mail.
 
-Dans **Settings → Secrets and variables → Actions**, créer les secrets de dépôt suivants.
+Dans **Settings → Secrets and variables → Actions**, créer le secret `IONOS_SFTP_PASSWORD` avec le mot de passe du compte SFTP IONOS.
 
-| Secret | Valeur |
-| --- | --- |
-| `IONOS_SFTP_HOST` | Nom du serveur dans **IONOS → Hébergement → SFTP & SSH** |
-| `IONOS_SFTP_USER` | Identifiant SFTP IONOS |
-| `IONOS_SFTP_PASSWORD` | Mot de passe du compte SFTP IONOS |
-| `IONOS_SFTP_KNOWN_HOSTS` | Ligne OpenSSH de la clé hôte du serveur. Vérifier son empreinte avec IONOS ou une connexion de confiance avant de l’enregistrer. |
+Dans **Variables**, renseigner `IONOS_SFTP_HOST`, `IONOS_SFTP_USER` et `IONOS_SFTP_DIRECTORY`. Le dossier doit correspondre au répertoire public tel que le compte SFTP le voit. Pour un compte qui voit tout l’espace Web, le dossier AXYLAN est `/clickandbuilds/Axylan`.
 
-Dans l’onglet **Variables**, créer `IONOS_SFTP_DIRECTORY` avec le chemin du dossier public tel qu’il apparaît pour ce compte SFTP. Utiliser un compte limité au dossier AXYLAN si possible. Si le compte voit tout l’espace Web et que le domaine pointe vers `/clickandbuilds/Axylan`, utiliser ce chemin.
+Le serveur SFTP est vérifié grâce à [l’empreinte Ed25519 publiée par IONOS](https://www.ionos.com/help/hosting/ssh-zugaenge-einrichten-und-verwalten/overview-of-ssh-fingerprints-in-ionos-web-hosting/).
 
 Activer le certificat SSL pour `axylan.digitalio.fr` dans IONOS avant le premier contrôle HTTPS. Le workflow transfère les fichiers du site et laisse en place les autres fichiers présents sur l’hébergement. Le mot de passe d’application Google reste dans la configuration privée décrite ci-dessus.
