@@ -18,7 +18,7 @@ Créer le fichier `.axylan-mail.php` **un niveau au-dessus du dossier public**. 
 ```php
 <?php
 return [
-    'username' => 'ADRESSE_DU_COMPTE_GOOGLE_WORKSPACE',
+    'username' => 'contact@digitalio.fr',
     'app_password' => 'MOT_DE_PASSE_APPLICATION_GOOGLE',
     'recipient' => 'contact@digitalio.fr',
 ];
