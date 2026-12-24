@@ -1,0 +1,85 @@
+name: Publier AXYLAN sur IONOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: axylan-ionos-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Préparer le site
+        run: |
+          composer validate --no-check-publish
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+          php -l site/api/contact.php
+          node --check site/site.js
+          node --check site/aide/app.js
+          test -f site/index.html
+          test -f site/aide/index.html
+          test -f site/api/vendor/autoload.php
+
+      - name: Publier par SFTP
+        env:
+          SFTP_HOST: ${{ secrets.IONOS_SFTP_HOST }}
+          SFTP_USER: ${{ secrets.IONOS_SFTP_USER }}
+          SFTP_PASSWORD: ${{ secrets.IONOS_SFTP_PASSWORD }}
+          SFTP_KNOWN_HOSTS: ${{ secrets.IONOS_SFTP_KNOWN_HOSTS }}
+          SFTP_DIRECTORY: ${{ vars.IONOS_SFTP_DIRECTORY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SFTP_HOST SFTP_USER SFTP_PASSWORD SFTP_KNOWN_HOSTS SFTP_DIRECTORY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Configuration IONOS manquante. Voir le README."
+              exit 1
+            fi
+          done
+          if [[ ! "$SFTP_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ||
+                ! "$SFTP_USER" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ||
+                ! "$SFTP_DIRECTORY" =~ ^/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Hôte, utilisateur ou dossier SFTP invalide."
+            exit 1
+          fi
+
+          umask 077
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          printf '%s\n' "$SFTP_KNOWN_HOSTS" > "$temp/known_hosts"
+          cat > "$temp/askpass" <<'EOF'
+          #!/bin/sh
+          printf '%s\n' "$SFTP_PASSWORD"
+          EOF
+          chmod 700 "$temp/askpass"
+          export SSH_ASKPASS="$temp/askpass" SSH_ASKPASS_REQUIRE=force
+
+          # Write the public entry point after its assets and PHP dependencies.
+          printf 'cd "%s"\nput -R site/aide\nput -R site/assets\nput -R site/api\nput site/axylan.png\nput site/axylan.svg\nput site/site.css\nput site/site.js\nput site/index.html\n' \
+            "$SFTP_DIRECTORY" > "$temp/upload"
+          sftp -b "$temp/upload" -oBatchMode=no -oConnectTimeout=15 \
+            -oStrictHostKeyChecking=yes -oUserKnownHostsFile="$temp/known_hosts" \
+            -oPreferredAuthentications=password,keyboard-interactive \
+            -oNumberOfPasswordPrompts=1 "$SFTP_USER@$SFTP_HOST"
+
+      - name: Vérifier la version publiée sans envoyer d’e-mail
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 20 https://axylan.digitalio.fr/ -o /tmp/axylan-home.html
+          grep -q 'name="phone"' /tmp/axylan-home.html
+          curl --fail --silent --show-error --max-time 20 https://axylan.digitalio.fr/aide/ -o /tmp/axylan-help.html
+          grep -q 'Centre d’aide | AXYLAN' /tmp/axylan-help.html
+          status="$(curl --silent --show-error --max-time 20 -o /tmp/axylan-contact.json -w '%{http_code}' https://axylan.digitalio.fr/api/contact.php)"
+          test "$status" = 405
+          jq -e '.message == "Utilisez le formulaire de contact."' /tmp/axylan-contact.json

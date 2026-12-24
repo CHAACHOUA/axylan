@@ -26,4 +26,19 @@ return [
 
 Le compte expéditeur doit autoriser les mots de passe d’application. Le champ Répondre à contient l’adresse du visiteur. Pour valider la livraison, envoyer une demande depuis le domaine public et vérifier son arrivée dans la boîte de réception.
 
-Pour un hébergement GitHub Pages, configurer la publication du contenu de `site/` et le domaine dans les paramètres Pages. Le fichier `site/CNAME` indique le domaine personnalisé. Le DNS et le certificat HTTPS se configurent auprès de l’hébergeur et du gestionnaire DNS.
+## Publication automatique sur IONOS
+
+Le workflow **Publier AXYLAN sur IONOS** démarre après un push sur `main` ou depuis **Actions → Run workflow**. Il installe PHPMailer, transfère le site par SFTP et contrôle la vitrine, l’aide et la route PHP en HTTPS sans envoyer d’e-mail.
+
+Dans **Settings → Secrets and variables → Actions**, créer les secrets de dépôt suivants.
+
+| Secret | Valeur |
+| --- | --- |
+| `IONOS_SFTP_HOST` | Nom du serveur dans **IONOS → Hébergement → SFTP & SSH** |
+| `IONOS_SFTP_USER` | Identifiant SFTP IONOS |
+| `IONOS_SFTP_PASSWORD` | Mot de passe du compte SFTP IONOS |
+| `IONOS_SFTP_KNOWN_HOSTS` | Ligne OpenSSH de la clé hôte du serveur. Vérifier son empreinte avec IONOS ou une connexion de confiance avant de l’enregistrer. |
+
+Dans l’onglet **Variables**, créer `IONOS_SFTP_DIRECTORY` avec le chemin du dossier public tel qu’il apparaît pour ce compte SFTP. Utiliser un compte limité au dossier AXYLAN si possible. Si le compte voit tout l’espace Web et que le domaine pointe vers `/clickandbuilds/Axylan`, utiliser ce chemin.
+
+Activer le certificat SSL pour `axylan.digitalio.fr` dans IONOS avant le premier contrôle HTTPS. Le workflow transfère les fichiers du site et laisse en place les autres fichiers présents sur l’hébergement. Le mot de passe d’application Google reste dans la configuration privée décrite ci-dessus.
