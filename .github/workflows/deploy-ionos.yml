@@ -58,10 +58,12 @@ jobs:
           trap 'rm -rf "$temp"' EXIT
           # Verify the presented Ed25519 key against IONOS's published fingerprint.
           ssh-keyscan -T 10 -t ed25519 "$SFTP_HOST" > "$temp/scanned" 2>/dev/null
-          while IFS= read -r key; do
-            fingerprint="$(printf '%s\n' "$key" | ssh-keygen -lf - | awk '{print $2}')"
+          while read -r host algorithm public_key; do
+            [[ "$host" == "$SFTP_HOST" && "$algorithm" == ssh-ed25519 && -n "$public_key" ]] || continue
+            printf '%s %s\n' "$algorithm" "$public_key" > "$temp/host.pub"
+            fingerprint="$(ssh-keygen -lf "$temp/host.pub" | awk '{print $2}')"
             if [[ "$fingerprint" == 'SHA256:1gx2w8Rtv3wCgi7Jh8myf/KVd72cRQbow03UP8P095Q' ]]; then
-              printf '%s\n' "$key" >> "$temp/known_hosts"
+              printf '%s %s %s\n' "$host" "$algorithm" "$public_key" >> "$temp/known_hosts"
             fi
           done < "$temp/scanned"
           if [[ ! -s "$temp/known_hosts" ]]; then
