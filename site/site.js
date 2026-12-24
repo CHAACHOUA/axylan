@@ -4,6 +4,31 @@ toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expand
 nav.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('is-open')){closeMenu();toggle.focus()}});
 document.querySelectorAll('[data-demo]').forEach(a=>a.addEventListener('click',()=>{document.querySelector('#subject').value='Demander une démonstration'}));
-const form=document.querySelector('#contact-form'),result=document.querySelector('#form-result');
-form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;const name=form.elements.name.value.trim(),company=form.elements.company.value.trim();if(!name||!company){const input=!name?form.elements.name:form.elements.company;input.setCustomValidity('Veuillez renseigner ce champ.');input.reportValidity();input.addEventListener('input',()=>input.setCustomValidity(''),{once:true});return}const subject=form.elements.subject.value+' — '+company;const body=`Bonjour,\n\n${form.elements.subject.value==='Demander une démonstration'?'Je souhaite découvrir AXYLAN lors d’une démonstration.':'Je souhaite échanger avec vous au sujet de AXYLAN.'}\n\nNom : ${name}\nEntreprise : ${company}\nE-mail : ${form.elements.email.value.trim()}\n\n${form.elements.message.value.trim()}\n\nBien cordialement,\n${name}`;document.querySelector('#email-draft').href='mailto:contact@digitalio.fr?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);document.querySelector('#message-preview').value=`Objet : ${subject}\n\n${body}`;document.querySelector('#copy-feedback').textContent='';result.hidden=false;result.focus();});
-document.querySelector('#copy-message').addEventListener('click',async()=>{const preview=document.querySelector('#message-preview'),feedback=document.querySelector('#copy-feedback');try{await navigator.clipboard.writeText(preview.value);feedback.textContent='Message copié. Vous pouvez le coller dans votre e-mail.'}catch{preview.focus();preview.select();feedback.textContent='Sélectionnez et copiez le message ci-dessus.'}});
+const form = document.querySelector('#contact-form');
+const result = document.querySelector('#form-result');
+const submit = form.querySelector('button[type="submit"]');
+
+form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (submit.disabled || !form.reportValidity()) return;
+    submit.disabled = true;
+    form.setAttribute('aria-busy', 'true');
+    result.hidden = false;
+    result.textContent = 'Envoi en cours…';
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { Accept: 'application/json' }
+        });
+        const data = await response.json();
+        result.textContent = data.message;
+        if (response.ok) form.reset();
+    } catch {
+        result.textContent = 'Votre demande n’a pas pu être confirmée. Pour nous joindre, écrivez à contact@digitalio.fr.';
+    } finally {
+        submit.disabled = false;
+        form.removeAttribute('aria-busy');
+        result.focus();
+    }
+});
