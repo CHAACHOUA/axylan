@@ -8,13 +8,24 @@ const form = document.querySelector('#contact-form');
 const result = document.querySelector('#form-result');
 const submit = form.querySelector('button[type="submit"]');
 
+function showFormStatus(state, message) {
+    result.dataset.state = state;
+    result.textContent = message;
+    result.hidden = false;
+}
+
 form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (submit.disabled || !form.reportValidity()) return;
+    if (window.location.protocol !== 'https:') {
+        showFormStatus('error', 'L’envoi est indisponible sur cette page. Écrivez-nous à contact@digitalio.fr.');
+        result.focus();
+        return;
+    }
+
     submit.disabled = true;
     form.setAttribute('aria-busy', 'true');
-    result.hidden = false;
-    result.textContent = 'Envoi en cours…';
+    showFormStatus('pending', 'Envoi en cours…');
     try {
         const response = await fetch(form.action, {
             method: 'POST',
@@ -22,10 +33,17 @@ form.addEventListener('submit', async (event) => {
             headers: { Accept: 'application/json' }
         });
         const data = await response.json();
-        result.textContent = data.message;
-        if (response.ok) form.reset();
+        if (typeof data?.message !== 'string' || !data.message.trim()) {
+            throw new Error('Réponse inattendue');
+        }
+        if (response.ok && data.sent === true) {
+            form.reset();
+            showFormStatus('success', data.message);
+        } else {
+            showFormStatus('error', data.message);
+        }
     } catch {
-        result.textContent = 'Votre demande n’a pas pu être confirmée. Pour nous joindre, écrivez à contact@digitalio.fr.';
+        showFormStatus('error', 'L’envoi n’a pas pu être confirmé. Réessayez ou écrivez-nous à contact@digitalio.fr.');
     } finally {
         submit.disabled = false;
         form.removeAttribute('aria-busy');

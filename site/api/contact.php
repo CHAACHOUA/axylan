@@ -9,7 +9,7 @@ header('Cache-Control: no-store');
 function respond(int $status, string $message): never
 {
     http_response_code($status);
-    echo json_encode(['message' => $message], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['sent' => $status === 200, 'message' => $message], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -96,4 +96,4 @@ try {
     respond(502, 'Votre message n’a pas pu être envoyé. Réessayez ou écrivez-nous à contact@digitalio.fr.');
 }
 
-respond(200, 'Votre demande a bien été envoyée.');
+respond(200, 'Merci, votre demande a bien été envoyée.');
