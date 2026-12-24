@@ -78,12 +78,25 @@ jobs:
           export SSH_ASKPASS="$temp/askpass" SSH_ASKPASS_REQUIRE=force
 
           # Write the public entry point after its assets and PHP dependencies.
-          printf 'cd "%s"\nput -R site/aide\nput -R site/assets\nput -R site/api\nput site/axylan.png\nput site/axylan.svg\nput site/site.css\nput site/site.js\nput site/index.html\n' \
-            "$SFTP_DIRECTORY" > "$temp/upload"
-          sftp -oBatchMode=no -b "$temp/upload" -oConnectTimeout=15 \
+          connection=(-oBatchMode=no -oConnectTimeout=15 \
             -oStrictHostKeyChecking=yes -oUserKnownHostsFile="$temp/known_hosts" \
             -oPreferredAuthentications=password -oPubkeyAuthentication=no \
-            -oNumberOfPasswordPrompts=1 "$SFTP_USER@$SFTP_HOST"
+            -oNumberOfPasswordPrompts=1)
+          target="$SFTP_USER@$SFTP_HOST"
+          printf 'cd "%s"\nget index.html "%s"\n' "$SFTP_DIRECTORY" "$temp/remote-index" > "$temp/check"
+          if ! sftp "${connection[@]}" -b "$temp/check" "$target"; then
+            # A restricted IONOS account can see its assigned directory as /.
+            SFTP_DIRECTORY=/
+            printf 'cd /\nget index.html "%s"\n' "$temp/remote-index" > "$temp/check"
+            sftp "${connection[@]}" -b "$temp/check" "$target"
+          fi
+          if ! grep -Fq '<title>AXYLAN — Gardez le cap sur votre exploitation</title>' "$temp/remote-index"; then
+            echo "::error::Le dossier SFTP ne contient pas la vitrine AXYLAN attendue."
+            exit 1
+          fi
+          printf 'cd "%s"\nput -R site/aide\nput -R site/assets\nput -R site/api\nput site/axylan.png\nput site/axylan.svg\nput site/site.css\nput site/site.js\nput site/index.html\n' \
+            "$SFTP_DIRECTORY" > "$temp/upload"
+          sftp "${connection[@]}" -b "$temp/upload" "$target"
 
       - name: Vérifier la version publiée sans envoyer d’e-mail
         run: |
