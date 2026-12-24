@@ -1,6 +1,6 @@
 # AXYLAN
 
-Site statique destiné à **https://axylan.digitalio.com/**. Déployer le dossier `site/` à la racine du domaine.
+Site statique destiné à **https://axylan.digitalio.fr/**. Déployer le dossier `site/` à la racine du domaine.
 
 - `/` contient la vitrine, le contact et la demande de démonstration.
 - `/aide/` contient le centre d’aide et ses 40 articles. Les articles et rubriques disposent de leurs propres pages.
