@@ -80,9 +80,9 @@ jobs:
           # Write the public entry point after its assets and PHP dependencies.
           printf 'cd "%s"\nput -R site/aide\nput -R site/assets\nput -R site/api\nput site/axylan.png\nput site/axylan.svg\nput site/site.css\nput site/site.js\nput site/index.html\n' \
             "$SFTP_DIRECTORY" > "$temp/upload"
-          sftp -b "$temp/upload" -oBatchMode=no -oConnectTimeout=15 \
+          sftp -oBatchMode=no -b "$temp/upload" -oConnectTimeout=15 \
             -oStrictHostKeyChecking=yes -oUserKnownHostsFile="$temp/known_hosts" \
-            -oPreferredAuthentications=password,keyboard-interactive \
+            -oPreferredAuthentications=password -oPubkeyAuthentication=no \
             -oNumberOfPasswordPrompts=1 "$SFTP_USER@$SFTP_HOST"
 
       - name: Vérifier la version publiée sans envoyer d’e-mail
